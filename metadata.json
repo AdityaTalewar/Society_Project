@@ -1,0 +1,6 @@
+{
+  "name": "SocietyPay",
+  "description": "Monthly collection app for tracking recurring payments and subscriptions with reminders, CSV export, customer notifications, analytics dashboards, and society account member status.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

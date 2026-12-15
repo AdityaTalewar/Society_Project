@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">SocietyPay</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="sign_out">Sign out</string>
+    <string name="society_account_balance">Society Account Available</string>
+    <string name="export_csv">Export CSV</string>
+    <string name="send_reminder">Send Reminder</string>
+    <string name="notification_channel_name">Payment Reminders &amp; Society Alerts</string>
+    <string name="notification_channel_desc">Monthly due reminders, payment receipts, and society notices</string>
+</resources>

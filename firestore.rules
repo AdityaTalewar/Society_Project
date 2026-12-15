@@ -1,0 +1,505 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL PRIMITIVES ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function hasVerifiedEmail(email) {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email is string &&
+             email is string &&
+             request.auth.token.email.lower() == email.lower();
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email == 'adityatalewar1234@gmail.com';
+    }
+
+    function isSocietyAdmin(societyId) {
+      return isSignedIn() &&
+             exists(/databases/$(database)/documents/societies/$(societyId)) &&
+             get(/databases/$(database)/documents/societies/$(societyId)).data.adminUid == request.auth.uid;
+    }
+
+    function isSocietyMember(societyId) {
+      return isSignedIn() &&
+             exists(/databases/$(database)/documents/societies/$(societyId)/members/$(request.auth.uid));
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- ENTITY VALIDATION HELPERS ---
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             data.activeRole in ['admin', 'member'] &&
+             (!('activeSocietyId' in data) || (data.activeSocietyId is string && isValidId(data.activeSocietyId))) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMembership(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.societyId is string && isValidId(data.societyId) &&
+             data.societyName is string && data.societyName.size() >= 2 && data.societyName.size() <= 80 &&
+             data.role in ['admin', 'member'] &&
+             data.unitNumber is string && data.unitNumber.size() >= 1 && data.unitNumber.size() <= 24 &&
+             (!('customerId' in data) || (data.customerId is string && isValidId(data.customerId))) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSociety(data) {
+      return data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+             data.joinCode is string && data.joinCode.size() >= 4 && data.joinCode.size() <= 16 && data.joinCode.matches('^[A-Z0-9]+$') &&
+             data.adminUid is string && data.adminUid.size() >= 1 && data.adminUid.size() <= 128 &&
+             data.adminEmail is string && data.adminEmail.size() >= 3 && data.adminEmail.size() <= 120 &&
+             data.accountBalance is number && data.accountBalance >= 0 && data.accountBalance <= 1000000000 &&
+             data.monthlyTarget is number && data.monthlyTarget >= 0 && data.monthlyTarget <= 1000000000 &&
+             data.collectedThisMonth is number && data.collectedThisMonth >= 0 && data.collectedThisMonth <= 1000000000 &&
+             data.totalExpenses is number && data.totalExpenses >= 0 && data.totalExpenses <= 1000000000 &&
+             data.subscriptionOutflowMonthly is number && data.subscriptionOutflowMonthly >= 0 && data.subscriptionOutflowMonthly <= 1000000000 &&
+             data.currencySymbol is string && data.currencySymbol.size() >= 1 && data.currencySymbol.size() <= 4 &&
+             data.memberCount is int && data.memberCount >= 0 && data.memberCount <= 100000 &&
+             (!('upiId' in data) || (data.upiId is string && data.upiId.size() <= 80)) &&
+             (!('gatewayPaymentUrl' in data) || (data.gatewayPaymentUrl is string && data.gatewayPaymentUrl.size() <= 300 && (data.gatewayPaymentUrl.size() == 0 || data.gatewayPaymentUrl.matches('^https://.*')))) &&
+             (!('bankDetails' in data) || (data.bankDetails is string && data.bankDetails.size() <= 200)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidJoinCode(data) {
+      return data.societyId is string && isValidId(data.societyId) &&
+             data.societyName is string && data.societyName.size() >= 2 && data.societyName.size() <= 80 &&
+             data.adminUid is string && data.adminUid.size() >= 1 && data.adminUid.size() <= 128 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMember(data) {
+      return data.userId is string && isValidId(data.userId) &&
+             data.societyId is string && isValidId(data.societyId) &&
+             data.adminUid is string && data.adminUid.size() >= 1 && data.adminUid.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             data.unitNumber is string && data.unitNumber.size() >= 1 && data.unitNumber.size() <= 24 &&
+             data.role in ['admin', 'member'] &&
+             (!('customerId' in data) || (data.customerId is string && isValidId(data.customerId))) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCustomer(data) {
+      return data.societyId is string && isValidId(data.societyId) &&
+             data.adminUid is string && data.adminUid.size() >= 1 && data.adminUid.size() <= 128 &&
+             (!('memberUid' in data) || (data.memberUid is string && isValidId(data.memberUid))) &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 80 &&
+             data.unitNumber is string && data.unitNumber.size() >= 1 && data.unitNumber.size() <= 24 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 24)) &&
+             data.planTitle is string && data.planTitle.size() >= 1 && data.planTitle.size() <= 80 &&
+             data.monthlyAmount is number && data.monthlyAmount >= 0 && data.monthlyAmount <= 100000000 &&
+             data.billingDay is int && data.billingDay >= 1 && data.billingDay <= 28 &&
+             data.cycleType in ['MONTHLY', 'QUARTERLY', 'YEARLY'] &&
+             data.paymentStatus in ['PAID', 'DUE', 'OVERDUE', 'SUBMITTED'] &&
+             data.currentMonthKey is string && data.currentMonthKey.size() >= 4 && data.currentMonthKey.size() <= 12 &&
+             (!('lastPaidAt' in data) || isValidTimestamp(data.lastPaidAt)) &&
+             data.reminderEnabled is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSubscription(data) {
+      return data.societyId is string && isValidId(data.societyId) &&
+             data.adminUid is string && data.adminUid.size() >= 1 && data.adminUid.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+             data.category in ['COLLECTION', 'UTILITY', 'MAINTENANCE', 'SUBSCRIPTION', 'SECURITY'] &&
+             data.direction in ['INFLOW', 'OUTFLOW'] &&
+             data.amount is number && data.amount >= 0 && data.amount <= 100000000 &&
+             data.billingDay is int && data.billingDay >= 1 && data.billingDay <= 28 &&
+             data.frequency in ['MONTHLY', 'QUARTERLY', 'YEARLY'] &&
+             data.status in ['ACTIVE', 'PAUSED', 'DUE', 'PAID'] &&
+             data.reminderDaysBefore is int && data.reminderDaysBefore >= 0 && data.reminderDaysBefore <= 15 &&
+             data.autoRemind is bool &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTransaction(data) {
+      return data.societyId is string && isValidId(data.societyId) &&
+             data.adminUid is string && data.adminUid.size() >= 1 && data.adminUid.size() <= 128 &&
+             (!('customerId' in data) || (data.customerId is string && isValidId(data.customerId))) &&
+             (!('memberUid' in data) || (data.memberUid is string && isValidId(data.memberUid))) &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 80 &&
+             data.customerEmail is string && data.customerEmail.size() <= 120 &&
+             data.unitNumber is string && data.unitNumber.size() <= 24 &&
+             data.monthKey is string && data.monthKey.size() >= 4 && data.monthKey.size() <= 12 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.txType in ['COLLECTION', 'EXPENSE', 'SUBSCRIPTION'] &&
+             data.amount is number && data.amount >= 0 && data.amount <= 100000000 &&
+             data.status in ['PAID', 'PENDING', 'OVERDUE', 'SUBMITTED'] &&
+             data.paymentMethod in ['UPI', 'BANK_TRANSFER', 'CARD', 'CASH', 'AUTO_DEBIT'] &&
+             (!('referenceNote' in data) || (data.referenceNote is string && data.referenceNote.size() <= 200)) &&
+             (!('paidAt' in data) || isValidTimestamp(data.paidAt)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidNotification(data) {
+      return data.societyId is string && isValidId(data.societyId) &&
+             data.adminUid is string && data.adminUid.size() >= 1 && data.adminUid.size() <= 128 &&
+             (!('customerId' in data) || (data.customerId is string && isValidId(data.customerId))) &&
+             (!('recipientUid' in data) || (data.recipientUid is string && isValidId(data.recipientUid))) &&
+             data.recipientEmail is string && data.recipientEmail.size() >= 3 && data.recipientEmail.size() <= 120 &&
+             data.recipientName is string && data.recipientName.size() >= 1 && data.recipientName.size() <= 80 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 400 &&
+             data.category in ['REMINDER', 'RECEIPT', 'ANNOUNCEMENT', 'OVERDUE'] &&
+             data.amountDue is number && data.amountDue >= 0 && data.amountDue <= 100000000 &&
+             data.read is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidInvite(data) {
+      return data.societyId is string && isValidId(data.societyId) &&
+             data.societyName is string && data.societyName.size() >= 2 && data.societyName.size() <= 80 &&
+             data.adminUid is string && data.adminUid.size() >= 1 && data.adminUid.size() <= 128 &&
+             data.customerId is string && isValidId(data.customerId) &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             data.unitNumber is string && data.unitNumber.size() >= 1 && data.unitNumber.size() <= 24 &&
+             data.status in ['PENDING', 'ACCEPTED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- COLLECTIONS ---
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'activeRole', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'activeSocietyId', 'activeRole', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'activeSocietyId', 'activeRole', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      match /memberships/{societyId} {
+        allow get: if isSignedIn() && isValidId(societyId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         isValidId(societyId) &&
+                         request.auth.uid == userId &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().societyId == societyId &&
+                         incoming().keys().hasAll(['userId', 'societyId', 'societyName', 'role', 'unitNumber', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'societyId', 'societyName', 'role', 'unitNumber', 'customerId', 'createdAt', 'updatedAt']) &&
+                         isValidMembership(incoming()) &&
+                         (incoming().role == 'member' || isSocietyAdmin(societyId));
+
+        allow update: if isSignedIn() &&
+                         isValidId(societyId) &&
+                         request.auth.uid == userId &&
+                         isValidMembership(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().societyId == existing().societyId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (incoming().role == existing().role || isSocietyAdmin(societyId)) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['societyName', 'role', 'unitNumber', 'customerId', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(societyId) && request.auth.uid == userId;
+      }
+    }
+
+    match /joinCodes/{joinCode} {
+      allow get: if isSignedIn() && isValidId(joinCode);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(joinCode) &&
+                       incoming().adminUid == request.auth.uid &&
+                       incoming().keys().hasAll(['societyId', 'societyName', 'adminUid', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['societyId', 'societyName', 'adminUid', 'createdAt', 'updatedAt']) &&
+                       isValidJoinCode(incoming()) &&
+                       isSocietyAdmin(incoming().societyId);
+
+      allow update: if isSignedIn() &&
+                       isValidId(joinCode) &&
+                       isValidJoinCode(incoming()) &&
+                       existing().adminUid == request.auth.uid &&
+                       incoming().adminUid == existing().adminUid &&
+                       incoming().societyId == existing().societyId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['societyName', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(joinCode) && existing().adminUid == request.auth.uid;
+    }
+
+    match /invites/{inviteId} {
+      allow get: if isSignedIn() && isValidId(inviteId) && (existing().adminUid == request.auth.uid || hasVerifiedEmail(existing().email));
+      allow list: if isSignedIn() && (resource.data.adminUid == request.auth.uid || (request.auth.token.email_verified == true && resource.data.email == request.auth.token.email));
+
+      allow create: if isSignedIn() &&
+                       isValidId(inviteId) &&
+                       incoming().adminUid == request.auth.uid &&
+                       incoming().keys().hasAll(['societyId', 'societyName', 'adminUid', 'customerId', 'email', 'unitNumber', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['societyId', 'societyName', 'adminUid', 'customerId', 'email', 'unitNumber', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidInvite(incoming()) &&
+                       isSocietyAdmin(incoming().societyId);
+
+      allow update: if isSignedIn() &&
+                       isValidId(inviteId) &&
+                       isValidInvite(incoming()) &&
+                       incoming().adminUid == existing().adminUid &&
+                       incoming().societyId == existing().societyId &&
+                       incoming().customerId == existing().customerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (existing().adminUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['societyName', 'email', 'unitNumber', 'status', 'updatedAt'])) ||
+                         (hasVerifiedEmail(existing().email) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(inviteId) && existing().adminUid == request.auth.uid;
+    }
+
+    match /societies/{societyId} {
+      allow get: if isSignedIn() && isValidId(societyId) && (existing().adminUid == request.auth.uid || isSocietyMember(societyId) || isBootstrappedAdmin());
+      allow list: if isSignedIn() && resource.data.adminUid == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       isValidId(societyId) &&
+                       incoming().adminUid == request.auth.uid &&
+                       incoming().keys().hasAll(['name', 'joinCode', 'adminUid', 'adminEmail', 'accountBalance', 'monthlyTarget', 'collectedThisMonth', 'totalExpenses', 'subscriptionOutflowMonthly', 'currencySymbol', 'memberCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'joinCode', 'adminUid', 'adminEmail', 'accountBalance', 'monthlyTarget', 'collectedThisMonth', 'totalExpenses', 'subscriptionOutflowMonthly', 'currencySymbol', 'memberCount', 'upiId', 'gatewayPaymentUrl', 'bankDetails', 'createdAt', 'updatedAt']) &&
+                       isValidSociety(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(societyId) &&
+                       isValidSociety(incoming()) &&
+                       (existing().adminUid == request.auth.uid || isBootstrappedAdmin()) &&
+                       incoming().adminUid == existing().adminUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'joinCode', 'accountBalance', 'monthlyTarget', 'collectedThisMonth', 'totalExpenses', 'subscriptionOutflowMonthly', 'currencySymbol', 'memberCount', 'upiId', 'gatewayPaymentUrl', 'bankDetails', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(societyId) && (existing().adminUid == request.auth.uid || isBootstrappedAdmin());
+
+      match /members/{memberUid} {
+        allow get: if isSignedIn() && isValidId(memberUid) && (request.auth.uid == memberUid || isSocietyAdmin(societyId) || isBootstrappedAdmin());
+        allow list: if isSignedIn() && resource.data.adminUid == request.auth.uid;
+
+        allow create: if isSignedIn() &&
+                         isValidId(memberUid) &&
+                         incoming().userId == memberUid &&
+                         incoming().societyId == societyId &&
+                         incoming().keys().hasAll(['userId', 'societyId', 'adminUid', 'displayName', 'email', 'unitNumber', 'role', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'societyId', 'adminUid', 'displayName', 'email', 'unitNumber', 'role', 'customerId', 'createdAt', 'updatedAt']) &&
+                         isValidMember(incoming()) &&
+                         exists(/databases/$(database)/documents/societies/$(societyId)) &&
+                         incoming().adminUid == get(/databases/$(database)/documents/societies/$(societyId)).data.adminUid &&
+                         (
+                           (request.auth.uid == memberUid && incoming().role == 'member') ||
+                           (isSocietyAdmin(societyId) && incoming().adminUid == request.auth.uid)
+                         );
+
+        allow update: if isSignedIn() &&
+                         isValidId(memberUid) &&
+                         isValidMember(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().societyId == existing().societyId &&
+                         incoming().adminUid == existing().adminUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           (isSocietyAdmin(societyId) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'unitNumber', 'role', 'customerId', 'updatedAt'])) ||
+                           (request.auth.uid == memberUid && incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'unitNumber', 'customerId', 'updatedAt']))
+                         );
+
+        allow delete: if isSignedIn() && isValidId(memberUid) && (request.auth.uid == memberUid || isSocietyAdmin(societyId));
+      }
+
+      match /customers/{customerId} {
+        allow get: if isSignedIn() &&
+                      isValidId(customerId) &&
+                      (existing().adminUid == request.auth.uid ||
+                       ('memberUid' in existing() && existing().memberUid == request.auth.uid) ||
+                       hasVerifiedEmail(existing().email) ||
+                       isBootstrappedAdmin());
+
+        allow list: if isSignedIn() &&
+                       (resource.data.adminUid == request.auth.uid ||
+                        ('memberUid' in resource.data && resource.data.memberUid == request.auth.uid) ||
+                        (request.auth.token.email_verified == true && resource.data.email == request.auth.token.email.lower()));
+
+        allow create: if isSignedIn() &&
+                         isValidId(customerId) &&
+                         incoming().societyId == societyId &&
+                         incoming().adminUid == request.auth.uid &&
+                         incoming().keys().hasAll(['societyId', 'adminUid', 'fullName', 'unitNumber', 'email', 'planTitle', 'monthlyAmount', 'billingDay', 'cycleType', 'paymentStatus', 'currentMonthKey', 'reminderEnabled', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['societyId', 'adminUid', 'memberUid', 'fullName', 'unitNumber', 'email', 'phone', 'planTitle', 'monthlyAmount', 'billingDay', 'cycleType', 'paymentStatus', 'currentMonthKey', 'lastPaidAt', 'reminderEnabled', 'createdAt', 'updatedAt']) &&
+                         isValidCustomer(incoming()) &&
+                         isSocietyAdmin(societyId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(customerId) &&
+                         isValidCustomer(incoming()) &&
+                         incoming().societyId == existing().societyId &&
+                         incoming().adminUid == existing().adminUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           ((existing().adminUid == request.auth.uid || isBootstrappedAdmin()) &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['memberUid', 'fullName', 'unitNumber', 'email', 'phone', 'planTitle', 'monthlyAmount', 'billingDay', 'cycleType', 'paymentStatus', 'currentMonthKey', 'lastPaidAt', 'reminderEnabled', 'updatedAt'])) ||
+                           ((('memberUid' in existing() && existing().memberUid == request.auth.uid) || hasVerifiedEmail(existing().email)) &&
+                            (!('memberUid' in incoming()) || incoming().memberUid == request.auth.uid) &&
+                            incoming().paymentStatus in ['SUBMITTED', existing().paymentStatus] &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['memberUid', 'paymentStatus', 'updatedAt']))
+                         );
+
+        allow delete: if isSignedIn() && isValidId(customerId) && (existing().adminUid == request.auth.uid || isBootstrappedAdmin());
+      }
+
+      match /subscriptions/{subscriptionId} {
+        allow get: if isSignedIn() && isValidId(subscriptionId) && (existing().adminUid == request.auth.uid || isSocietyMember(societyId) || isBootstrappedAdmin());
+        allow list: if isSignedIn() && resource.data.adminUid == request.auth.uid;
+
+        allow create: if isSignedIn() &&
+                         isValidId(subscriptionId) &&
+                         incoming().societyId == societyId &&
+                         incoming().adminUid == request.auth.uid &&
+                         incoming().keys().hasAll(['societyId', 'adminUid', 'title', 'category', 'direction', 'amount', 'billingDay', 'frequency', 'status', 'reminderDaysBefore', 'autoRemind', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['societyId', 'adminUid', 'title', 'category', 'direction', 'amount', 'billingDay', 'frequency', 'status', 'reminderDaysBefore', 'autoRemind', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidSubscription(incoming()) &&
+                         isSocietyAdmin(societyId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(subscriptionId) &&
+                         isValidSubscription(incoming()) &&
+                         incoming().societyId == existing().societyId &&
+                         incoming().adminUid == existing().adminUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         (existing().adminUid == request.auth.uid || isBootstrappedAdmin()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'direction', 'amount', 'billingDay', 'frequency', 'status', 'reminderDaysBefore', 'autoRemind', 'notes', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(subscriptionId) && (existing().adminUid == request.auth.uid || isBootstrappedAdmin());
+      }
+
+      match /transactions/{txId} {
+        allow get: if isSignedIn() &&
+                      isValidId(txId) &&
+                      (existing().adminUid == request.auth.uid ||
+                       ('memberUid' in existing() && existing().memberUid == request.auth.uid) ||
+                       hasVerifiedEmail(existing().customerEmail) ||
+                       isBootstrappedAdmin());
+
+        allow list: if isSignedIn() &&
+                       (resource.data.adminUid == request.auth.uid ||
+                        ('memberUid' in resource.data && resource.data.memberUid == request.auth.uid) ||
+                        (request.auth.token.email_verified == true && resource.data.customerEmail == request.auth.token.email.lower()));
+
+        allow create: if isSignedIn() &&
+                         isValidId(txId) &&
+                         incoming().societyId == societyId &&
+                         incoming().keys().hasAll(['societyId', 'adminUid', 'customerName', 'customerEmail', 'unitNumber', 'monthKey', 'title', 'txType', 'amount', 'status', 'paymentMethod', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['societyId', 'adminUid', 'customerId', 'memberUid', 'customerName', 'customerEmail', 'unitNumber', 'monthKey', 'title', 'txType', 'amount', 'status', 'paymentMethod', 'referenceNote', 'paidAt', 'createdAt', 'updatedAt']) &&
+                         isValidTransaction(incoming()) &&
+                         exists(/databases/$(database)/documents/societies/$(societyId)) &&
+                         incoming().adminUid == get(/databases/$(database)/documents/societies/$(societyId)).data.adminUid &&
+                         (
+                           (incoming().adminUid == request.auth.uid && isSocietyAdmin(societyId)) ||
+                           (isSocietyMember(societyId) && incoming().memberUid == request.auth.uid && incoming().status == 'SUBMITTED' && incoming().txType == 'COLLECTION')
+                         );
+
+        allow update: if isSignedIn() &&
+                         isValidId(txId) &&
+                         isValidTransaction(incoming()) &&
+                         incoming().societyId == existing().societyId &&
+                         incoming().adminUid == existing().adminUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         (existing().adminUid == request.auth.uid || isBootstrappedAdmin()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['customerId', 'memberUid', 'customerName', 'customerEmail', 'unitNumber', 'monthKey', 'title', 'txType', 'amount', 'status', 'paymentMethod', 'referenceNote', 'paidAt', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(txId) && (existing().adminUid == request.auth.uid || isBootstrappedAdmin());
+      }
+
+      match /notifications/{notificationId} {
+        allow get: if isSignedIn() &&
+                      isValidId(notificationId) &&
+                      (existing().adminUid == request.auth.uid ||
+                       ('recipientUid' in existing() && existing().recipientUid == request.auth.uid) ||
+                       hasVerifiedEmail(existing().recipientEmail) ||
+                       isBootstrappedAdmin());
+
+        allow list: if isSignedIn() &&
+                       (resource.data.adminUid == request.auth.uid ||
+                        ('recipientUid' in resource.data && resource.data.recipientUid == request.auth.uid) ||
+                        (request.auth.token.email_verified == true && resource.data.recipientEmail == request.auth.token.email.lower()));
+
+        allow create: if isSignedIn() &&
+                         isValidId(notificationId) &&
+                         incoming().societyId == societyId &&
+                         incoming().adminUid == request.auth.uid &&
+                         incoming().keys().hasAll(['societyId', 'adminUid', 'recipientEmail', 'recipientName', 'title', 'message', 'category', 'amountDue', 'read', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['societyId', 'adminUid', 'customerId', 'recipientUid', 'recipientEmail', 'recipientName', 'title', 'message', 'category', 'amountDue', 'read', 'createdAt', 'updatedAt']) &&
+                         isValidNotification(incoming()) &&
+                         isSocietyAdmin(societyId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(notificationId) &&
+                         isValidNotification(incoming()) &&
+                         incoming().societyId == existing().societyId &&
+                         incoming().adminUid == existing().adminUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           ((existing().adminUid == request.auth.uid || isBootstrappedAdmin()) &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'message', 'category', 'amountDue', 'read', 'recipientUid', 'updatedAt'])) ||
+                           ((('recipientUid' in existing() && existing().recipientUid == request.auth.uid) || hasVerifiedEmail(existing().recipientEmail)) &&
+                            (!('recipientUid' in incoming()) || incoming().recipientUid == request.auth.uid) &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['read', 'recipientUid', 'updatedAt']))
+                         );
+
+        allow delete: if isSignedIn() && isValidId(notificationId) && (existing().adminUid == request.auth.uid || isBootstrappedAdmin());
+      }
+    }
+  }
+}

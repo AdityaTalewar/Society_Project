@@ -1,0 +1,242 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Signed-in user profile and active society selection",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "User full name" },
+        "email": { "type": "string", "description": "Verified Google Gmail address" },
+        "activeSocietyId": { "type": "string", "description": "Currently selected society document ID" },
+        "activeRole": { "type": "string", "enum": ["admin", "member"], "description": "UI mode preference" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "displayName", "email", "activeRole", "createdAt", "updatedAt"]
+    },
+    "UserMembership": {
+      "title": "UserMembership",
+      "description": "Index of societies the user administers or belongs to",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "societyId": { "type": "string" },
+        "societyName": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "member"] },
+        "unitNumber": { "type": "string" },
+        "customerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "societyId", "societyName", "role", "unitNumber", "createdAt", "updatedAt"]
+    },
+    "Society": {
+      "title": "Society",
+      "description": "Residential society ledger and available account balance",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "joinCode": { "type": "string" },
+        "adminUid": { "type": "string" },
+        "adminEmail": { "type": "string" },
+        "accountBalance": { "type": "number" },
+        "monthlyTarget": { "type": "number" },
+        "collectedThisMonth": { "type": "number" },
+        "totalExpenses": { "type": "number" },
+        "subscriptionOutflowMonthly": { "type": "number" },
+        "currencySymbol": { "type": "string" },
+        "memberCount": { "type": "integer" },
+        "upiId": { "type": "string" },
+        "gatewayPaymentUrl": { "type": "string" },
+        "bankDetails": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "joinCode", "adminUid", "adminEmail", "accountBalance", "monthlyTarget", "collectedThisMonth", "totalExpenses", "subscriptionOutflowMonthly", "currencySymbol", "memberCount", "createdAt", "updatedAt"]
+    },
+    "JoinCode": {
+      "title": "JoinCode",
+      "description": "Exact-code lookup record for joining a society",
+      "type": "object",
+      "properties": {
+        "societyId": { "type": "string" },
+        "societyName": { "type": "string" },
+        "adminUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["societyId", "societyName", "adminUid", "createdAt", "updatedAt"]
+    },
+    "SocietyMember": {
+      "title": "SocietyMember",
+      "description": "Authenticated member record inside a society",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "societyId": { "type": "string" },
+        "adminUid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "unitNumber": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "member"] },
+        "customerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "societyId", "adminUid", "displayName", "email", "unitNumber", "role", "createdAt", "updatedAt"]
+    },
+    "SocietyCustomer": {
+      "title": "SocietyCustomer",
+      "description": "Society customer unit billing profile and recurring collection plan",
+      "type": "object",
+      "properties": {
+        "societyId": { "type": "string" },
+        "adminUid": { "type": "string" },
+        "memberUid": { "type": "string" },
+        "fullName": { "type": "string" },
+        "unitNumber": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "planTitle": { "type": "string" },
+        "monthlyAmount": { "type": "number" },
+        "billingDay": { "type": "integer" },
+        "cycleType": { "type": "string", "enum": ["MONTHLY", "QUARTERLY", "YEARLY"] },
+        "paymentStatus": { "type": "string", "enum": ["PAID", "DUE", "OVERDUE", "SUBMITTED"] },
+        "currentMonthKey": { "type": "string" },
+        "lastPaidAt": { "type": "string", "format": "date-time" },
+        "reminderEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["societyId", "adminUid", "fullName", "unitNumber", "email", "planTitle", "monthlyAmount", "billingDay", "cycleType", "paymentStatus", "currentMonthKey", "reminderEnabled", "createdAt", "updatedAt"]
+    },
+    "SubscriptionItem": {
+      "title": "SubscriptionItem",
+      "description": "Recurring society collection plan or vendor subscription",
+      "type": "object",
+      "properties": {
+        "societyId": { "type": "string" },
+        "adminUid": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string", "enum": ["COLLECTION", "UTILITY", "MAINTENANCE", "SUBSCRIPTION", "SECURITY"] },
+        "direction": { "type": "string", "enum": ["INFLOW", "OUTFLOW"] },
+        "amount": { "type": "number" },
+        "billingDay": { "type": "integer" },
+        "frequency": { "type": "string", "enum": ["MONTHLY", "QUARTERLY", "YEARLY"] },
+        "status": { "type": "string", "enum": ["ACTIVE", "PAUSED", "DUE", "PAID"] },
+        "reminderDaysBefore": { "type": "integer" },
+        "autoRemind": { "type": "boolean" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["societyId", "adminUid", "title", "category", "direction", "amount", "billingDay", "frequency", "status", "reminderDaysBefore", "autoRemind", "createdAt", "updatedAt"]
+    },
+    "LedgerTransaction": {
+      "title": "LedgerTransaction",
+      "description": "Monthly collection payment or society subscription/expense entry",
+      "type": "object",
+      "properties": {
+        "societyId": { "type": "string" },
+        "adminUid": { "type": "string" },
+        "customerId": { "type": "string" },
+        "memberUid": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerEmail": { "type": "string" },
+        "unitNumber": { "type": "string" },
+        "monthKey": { "type": "string" },
+        "title": { "type": "string" },
+        "txType": { "type": "string", "enum": ["COLLECTION", "EXPENSE", "SUBSCRIPTION"] },
+        "amount": { "type": "number" },
+        "status": { "type": "string", "enum": ["PAID", "PENDING", "OVERDUE", "SUBMITTED"] },
+        "paymentMethod": { "type": "string", "enum": ["UPI", "BANK_TRANSFER", "CARD", "CASH", "AUTO_DEBIT"] },
+        "referenceNote": { "type": "string" },
+        "paidAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["societyId", "adminUid", "customerName", "customerEmail", "unitNumber", "monthKey", "title", "txType", "amount", "status", "paymentMethod", "createdAt", "updatedAt"]
+    },
+    "SocietyNotification": {
+      "title": "SocietyNotification",
+      "description": "Payment reminder, receipt, or notice sent by admin to a society customer",
+      "type": "object",
+      "properties": {
+        "societyId": { "type": "string" },
+        "adminUid": { "type": "string" },
+        "customerId": { "type": "string" },
+        "recipientUid": { "type": "string" },
+        "recipientEmail": { "type": "string" },
+        "recipientName": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "category": { "type": "string", "enum": ["REMINDER", "RECEIPT", "ANNOUNCEMENT", "OVERDUE"] },
+        "amountDue": { "type": "number" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["societyId", "adminUid", "recipientEmail", "recipientName", "title", "message", "category", "amountDue", "read", "createdAt", "updatedAt"]
+    },
+    "SocietyInvite": {
+      "title": "SocietyInvite",
+      "description": "Gmail-linked customer invite for automatic society onboarding",
+      "type": "object",
+      "properties": {
+        "societyId": { "type": "string" },
+        "societyName": { "type": "string" },
+        "adminUid": { "type": "string" },
+        "customerId": { "type": "string" },
+        "email": { "type": "string" },
+        "unitNumber": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "ACCEPTED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["societyId", "societyName", "adminUid", "customerId", "email", "unitNumber", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile and active society preference"
+    },
+    "/users/{userId}/memberships/{societyId}": {
+      "schema": { "$ref": "#/entities/UserMembership" },
+      "description": "User memberships index"
+    },
+    "/societies/{societyId}": {
+      "schema": { "$ref": "#/entities/Society" },
+      "description": "Society account balance and collection summary"
+    },
+    "/joinCodes/{joinCode}": {
+      "schema": { "$ref": "#/entities/JoinCode" },
+      "description": "Join code lookup documents"
+    },
+    "/societies/{societyId}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/SocietyMember" },
+      "description": "Society authenticated member registry"
+    },
+    "/societies/{societyId}/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/SocietyCustomer" },
+      "description": "Society customer billing profiles"
+    },
+    "/societies/{societyId}/subscriptions/{subscriptionId}": {
+      "schema": { "$ref": "#/entities/SubscriptionItem" },
+      "description": "Recurring collections and vendor subscriptions"
+    },
+    "/societies/{societyId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/LedgerTransaction" },
+      "description": "Collection payments and expense ledger"
+    },
+    "/societies/{societyId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/SocietyNotification" },
+      "description": "Admin-to-customer reminders and notifications"
+    },
+    "/invites/{inviteId}": {
+      "schema": { "$ref": "#/entities/SocietyInvite" },
+      "description": "Gmail invitations for society customers"
+    }
+  }
+}
